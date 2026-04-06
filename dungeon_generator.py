@@ -1,5 +1,14 @@
 import random
 import json
+import os
+from datetime import datetime
+
+# Пытаемся импортировать библиотеку для генерации изображений
+try:
+    from PIL import Image, ImageDraw
+    PILLOW_INSTALLED = True
+except ImportError:
+    PILLOW_INSTALLED = False
 
 class ProceduralLevelGenerator:
     def __init__(self, width=40, height=40, loc_type="dungeon"):
@@ -29,10 +38,7 @@ class ProceduralLevelGenerator:
             self._generate_dungeon()
             
     def _generate_dungeon(self):
-        """
-        Генерация подземелья в стиле Diablo 1 (Комнаты и коридоры).
-        Упрощенный алгоритм случайного размещения комнат и соединения их L-образными коридорами.
-        """
+        """Генерация подземелья (Комнаты и коридоры)."""
         rooms = []
         num_rooms = random.randint(10, 20)
         
@@ -42,7 +48,6 @@ class ProceduralLevelGenerator:
             rx = random.randint(1, self.width - rw - 1)
             ry = random.randint(1, self.height - rh - 1)
             
-            # Проверка на пересечение
             overlap = False
             for r in rooms:
                 if (rx < r['x'] + r['w'] + 1 and rx + rw + 1 > r['x'] and
@@ -52,50 +57,42 @@ class ProceduralLevelGenerator:
             
             if not overlap:
                 rooms.append({'x': rx, 'y': ry, 'w': rw, 'h': rh})
-                # "Выкапываем" комнату
                 for y in range(ry, ry + rh):
                     for x in range(rx, rx + rw):
                         self.grid[y][x] = 0
                         
-        # Соединяем комнаты коридорами
         for i in range(1, len(rooms)):
             r1 = rooms[i - 1]
             r2 = rooms[i]
             c1_x, c1_y = r1['x'] + r1['w'] // 2, r1['y'] + r1['h'] // 2
             c2_x, c2_y = r2['x'] + r2['w'] // 2, r2['y'] + r2['h'] // 2
             
-            # L-образный коридор
             if random.choice([True, False]):
-                self._dig_corridor(c1_x, c2_x, c1_y, True)  # По горизонтали
-                self._dig_corridor(c1_y, c2_y, c2_x, False) # По вертикали
+                self._dig_corridor(c1_x, c2_x, c1_y, True)  
+                self._dig_corridor(c1_y, c2_y, c2_x, False) 
             else:
-                self._dig_corridor(c1_y, c2_y, c1_x, False) # По вертикали
-                self._dig_corridor(c1_x, c2_x, c2_y, True)  # По горизонтали
+                self._dig_corridor(c1_y, c2_y, c1_x, False) 
+                self._dig_corridor(c1_x, c2_x, c2_y, True)  
 
     def _dig_corridor(self, start, end, static_coord, is_horizontal):
-        """Вспомогательная функция для прокладки коридоров."""
         step = 1 if start < end else -1
         for i in range(start, end + step, step):
             if is_horizontal:
                 self.grid[static_coord][i] = 0
-                self.grid[static_coord+1][i] = 0 # Широкий коридор
+                self.grid[static_coord+1][i] = 0
             else:
                 self.grid[i][static_coord] = 0
                 self.grid[i][static_coord+1] = 0
 
     def _generate_cave(self):
-        """
-        Генерация пещер клеточными автоматами (как в Diablo 1 Caves).
-        """
-        # Инициализация шумом (45% стен)
+        """Генерация пещер клеточными автоматами."""
         for y in range(self.height):
             for x in range(self.width):
                 if x == 0 or y == 0 or x == self.width - 1 or y == self.height - 1:
-                    self.grid[y][x] = 1 # Границы всегда стены
+                    self.grid[y][x] = 1 
                 else:
                     self.grid[y][x] = 1 if random.random() < 0.45 else 0
                     
-        # 4 итерации сглаживания
         for _ in range(4):
             new_grid = [[1 for _ in range(self.width)] for _ in range(self.height)]
             for y in range(1, self.height - 1):
@@ -109,21 +106,16 @@ class ProceduralLevelGenerator:
                         new_grid[y][x] = self.grid[y][x]
             self.grid = new_grid
 
-        # Обеспечение связности (Diablo 1 Cave generation step)
         self._ensure_connectivity()
 
     def _ensure_connectivity(self):
-        """
-        Находит все открытые зоны (комнаты/пещеры) и заливает стенами все, кроме самой большой.
-        Это гарантирует, что подземелье будет 100% проходимым без изолированных комнат.
-        """
+        """Гарантирует связность пещеры."""
         visited = [[False for _ in range(self.width)] for _ in range(self.height)]
         regions = []
 
         for y in range(self.height):
             for x in range(self.width):
                 if self.grid[y][x] == 0 and not visited[y][x]:
-                    # BFS (Поиск в ширину) для нахождения всего региона
                     region = []
                     queue = [(x, y)]
                     visited[y][x] = True
@@ -138,7 +130,6 @@ class ProceduralLevelGenerator:
                                     queue.append((nx, ny))
                     regions.append(region)
 
-        # Оставляем только самый большой регион, остальные "закапываем"
         if regions:
             regions.sort(key=len, reverse=True)
             for region in regions[1:]:
@@ -146,18 +137,11 @@ class ProceduralLevelGenerator:
                     self.grid[ry][rx] = 1
 
     def _get_wall_bitmask(self, x, y):
-        """
-        Вычисляет битовую маску для стены на основе 4-х соседей (С, В, Ю, З).
-        Используется в Diablo 1 для выбора правильного мегатайла (Megatile).
-        """
+        """Вычисляет битовую маску для стены (соседи: С, В, Ю, З)."""
         mask = 0
-        # Север (Верхний-правый край в изометрии)
         if y > 0 and self.grid[y - 1][x] == 1: mask += 1
-        # Восток (Нижний-правый край в изометрии)
         if x < self.width - 1 and self.grid[y][x + 1] == 1: mask += 2
-        # Юг (Нижний-левый край в изометрии)
         if y < self.height - 1 and self.grid[y + 1][x] == 1: mask += 4
-        # Запад (Верхний-левый край в изометрии)
         if x > 0 and self.grid[y][x - 1] == 1: mask += 8
         return mask
 
@@ -178,103 +162,179 @@ class ProceduralLevelGenerator:
             for x in range(self.width):
                 if random.random() < density:
                     self.grid[y][x] = 1
-                # Создаем естественные "сгустки" (деревья растут группами)
                 elif x > 0 and self.grid[y][x-1] == 1 and random.random() < 0.5:
                     self.grid[y][x] = 1
 
-    def export_to_foundry_js(self, output_filename="foundry_scene.js", asset_path="worlds/myworld/images/tiles/"):
-        """
-        Конвертирует сетку в массив тайлов и оборачивает в JS макрос для FoundryVTT.
-        Учитывает изометрическую проекцию.
-        """
-        # Базовые параметры
-        cell_size = 100 # Размер ячейки сцены в Foundry
-        iso_width = 100 # Ширина изометрического тайла (ромб)
-        iso_height = 50 # Высота изометрического тайла (ромб)
+    def export_ascii_map(self, filename="map_ascii.txt"):
+        """Сохранение сгенерированной карты в текстовый файл (ASCII)."""
+        print(f"Экспорт ASCII карты в {filename}...")
+        with open(filename, "w", encoding="utf-8") as f:
+            for y in range(self.height):
+                row = "".join(["██" if self.grid[y][x] == 1 else ".. " for x in range(self.width)])
+                f.write(row + "\n")
+
+    def generate_tiles_json(self, filename="tiles_data.json", asset_path="assets/", is_isometric=True):
+        """Создает массив тайлов, рассчитывает координаты/z-index и сохраняет в JSON."""
+        print(f"Генерация массива тайлов и сохранение в {filename}...")
+        cell_size = 100 
+        iso_width = 100 
+        iso_height = 50 
         
         tiles_data = []
         
-        # Смещение, чтобы координаты не уходили в минус (так как X = x - y)
-        offset_x = self.height * (iso_width / 2) + 500 
+        offset_x = 500
         offset_y = 500
+        if is_isometric:
+            offset_x = self.height * (iso_width / 2) + 500 
 
         for y in range(self.height):
             for x in range(self.width):
                 is_wall = self.grid[y][x] == 1
+                base_dir = f"{asset_path}{self.loc_type}"
                 
-                # Выбираем изображение на основе типа локации
                 if is_wall:
-                    # В оригинальном Diablo тайлы выбирались на основе битовой маски соседей
                     bitmask = self._get_wall_bitmask(x, y)
-                    img_path = f"{asset_path}{self.loc_type}_wall_{bitmask}.png"
-                    # Стенам задаем большую высоту отображения, если это предусмотрено ассетом (например 100x150)
-                    tile_h = iso_width  # Зависит от вашего ассета стены, обычно они выше пола
+                    img_path = f"{base_dir}/wall/{bitmask}.png"
+                    tile_h = iso_width if is_isometric else cell_size 
                 else:
-                    img_path = f"{asset_path}{self.loc_type}_floor.png"
-                    tile_h = iso_height # Пол плоский
+                    img_path = f"{base_dir}/floor.png"
+                    tile_h = iso_height if is_isometric else cell_size
                     
-                # Математика изометрической проекции:
-                # Классический Cartesian -> Isometric
-                iso_x = (x - y) * (iso_width / 2) + offset_x
-                iso_y = (x + y) * (iso_height / 2) + offset_y
-                
-                # Сортировка по Z для правильного перекрытия спрайтов в изометрии (Painter's Algorithm)
-                # Чем ниже тайл на экране (больше iso_y), тем выше он должен быть в слоях
-                z_index = (x + y) * 10
-                if is_wall: z_index += 5 # Стены всегда поверх пола в той же клетке
-                
+                if is_isometric:
+                    tile_x = (x - y) * (iso_width / 2) + offset_x
+                    tile_y = (x + y) * (iso_height / 2) + offset_y
+                    z_index = -10000 if not is_wall else ((x + y) * 10 + 5)
+                    final_y = tile_y - (tile_h - iso_height) if is_wall else tile_y
+                else:
+                    tile_x = x * cell_size + offset_x
+                    tile_y = y * cell_size + offset_y
+                    z_index = -10000 if not is_wall else 10
+                    final_y = tile_y
+
                 tiles_data.append({
                     "texture": {"src": img_path},
-                    "width": iso_width,
+                    "width": iso_width if is_isometric else cell_size,
                     "height": tile_h,
-                    "x": iso_x,
-                    # Если текстура стены высокая, ее нужно сдвинуть вверх, чтобы основание совпало с клеткой.
-                    # Предполагаем, что точка привязки стены - нижний центр. В Foundry тайлы строятся от левого верхнего угла.
-                    "y": iso_y - (tile_h - iso_height) if is_wall else iso_y,
+                    "x": tile_x,
+                    "y": final_y,
                     "sort": z_index,
                     "hidden": False,
                     "locked": True
                 })
 
-        # Генерируем код JS Макроса
+        with open(filename, "w", encoding="utf-8") as f:
+            json.dump(tiles_data, f, indent=4)
+        return tiles_data
+
+    def export_png_from_json(self, json_filename="tiles_data.json", output_filename="map_render.png"):
+        """Генерация PNG изображения путем наложения реальных тайлов из JSON файла."""
+        if not PILLOW_INSTALLED:
+            print("ВНИМАНИЕ: Библиотека Pillow не установлена. Пропуск генерации PNG.")
+            return
+            
+        print(f"Сборка PNG ({output_filename}) на основе {json_filename}...")
+        
+        try:
+            with open(json_filename, "r", encoding="utf-8") as f:
+                tiles_data = json.load(f)
+        except Exception as e:
+            print(f"Ошибка чтения {json_filename}: {e}")
+            return
+            
+        if not tiles_data:
+            return
+
+        # Находим границы, чтобы создать холст правильного размера
+        min_x = min(t['x'] for t in tiles_data)
+        min_y = min(t['y'] for t in tiles_data)
+        max_x = max(t['x'] + t['width'] for t in tiles_data)
+        max_y = max(t['y'] + t['height'] for t in tiles_data)
+        
+        img_w = int(max_x - min_x)
+        img_h = int(max_y - min_y)
+        
+        # Создаем холст (черный фон, как в сцене Foundry)
+        canvas = Image.new("RGBA", (img_w, img_h), (0, 0, 0, 255))
+        
+        # Сортируем тайлы по Z-index (чтобы стены перекрывали пол и друг друга правильно)
+        tiles_data.sort(key=lambda t: t['sort'])
+        
+        missing_assets = set()
+        resample_filter = getattr(Image, 'Resampling', Image).LANCZOS # Совместимость версий Pillow
+        
+        for tile in tiles_data:
+            img_path = tile['texture']['src']
+            x = int(tile['x'] - min_x)
+            y = int(tile['y'] - min_y)
+            w = int(tile['width'])
+            h = int(tile['height'])
+            
+            try:
+                # Загружаем реальное изображение
+                tile_img = Image.open(img_path).convert("RGBA")
+                if tile_img.size != (w, h):
+                    tile_img = tile_img.resize((w, h), resample_filter)
+                
+                # Накладываем с учетом прозрачности (альфа-канала)
+                canvas.paste(tile_img, (x, y), tile_img)
+            except FileNotFoundError:
+                if img_path not in missing_assets:
+                    print(f"  [!] Тайла нет на диске: {img_path} (пропущен при рендере PNG)")
+                    missing_assets.add(img_path)
+                    
+        canvas.save(output_filename)
+        print("PNG карта успешно склеена и сохранена!")
+
+    def export_to_foundry_js(self, tiles_data, output_filename="foundry_scene.js", is_isometric=True):
+        """Создает макрос FoundryVTT из уже сгенерированного массива тайлов."""
+        cell_size = 100 
+        iso_width = 100 
+        iso_height = 50 
+        
+        # Размеры сцены
+        if is_isometric:
+            scene_w = (self.width + self.height) * iso_width + 1000
+            scene_h = (self.width + self.height) * iso_height + 1000
+        else:
+            scene_w = self.width * cell_size + 1000
+            scene_h = self.height * cell_size + 1000
+
+        flags_js = ""
+        if is_isometric:
+            flags_js = """
+        flags: {
+            "grape_juice-isometrics": { is_isometric: true },
+            "isometric": { "enabled": true, "perspective": "true_isometric" }
+        }"""
+        else:
+            flags_js = "        flags: {}"
+
         macro_code = f"""
 // === СГЕНЕРИРОВАННЫЙ МАКРОС FOUNDRY VTT ===
 // Тип локации: {self.loc_type}
+// Режим: {'Изометрия' if is_isometric else 'Базовое 2D'}
 // Размер сетки: {self.width}x{self.height}
 
 (async () => {{
     ui.notifications.info("Начинается генерация сцены...");
 
-    // 1. Создаем сцену с включенной изометрией
     const sceneData = {{
-        name: "Procedural {self.loc_type.capitalize()}",
-        width: {(self.width + self.height) * iso_width + 1000},
-        height: {(self.width + self.height) * iso_height + 1000},
+        name: "Procedural {self.loc_type.capitalize()} ({'ISO' if is_isometric else '2D'})",
+        width: {scene_w},
+        height: {scene_h},
         padding: 0.1,
         backgroundColor: "#000000",
         grid: {{
-            type: 1, // Квадратная сетка (базовая для Foundry)
+            type: 1, 
             size: {cell_size}
-        }},
-        flags: {{
-            // Флаги для популярных модулей изометрии (например, Grape_Juice или Isometric)
-            "grape_juice-isometrics": {{
-                is_isometric: true
-            }},
-            "isometric": {{
-                "enabled": true,
-                "perspective": "true_isometric"
-            }}
-        }}
+        }},{flags_js}
     }};
 
     const newScene = await Scene.create(sceneData);
     if (!newScene) return ui.notifications.error("Не удалось создать сцену.");
 
-    // 2. Данные тайлов
     const tilesData = {json.dumps(tiles_data, indent=4)};
 
-    // 3. Создаем тайлы батчами (чтобы не перегрузить базу данных Foundry)
     const BATCH_SIZE = 200;
     for (let i = 0; i < tilesData.length; i += BATCH_SIZE) {{
         const batch = tilesData.slice(i, i + BATCH_SIZE);
@@ -282,7 +342,6 @@ class ProceduralLevelGenerator:
         console.log(`Создано тайлов: ${{Math.min(i + BATCH_SIZE, tilesData.length)}} из ${{tilesData.length}}`);
     }}
 
-    // Переходим на созданную сцену
     await newScene.view();
     ui.notifications.info("Генерация локации успешно завершена!");
 }})();
@@ -292,20 +351,79 @@ class ProceduralLevelGenerator:
         print(f"Готово! Макрос сохранен в {output_filename}. Импортируйте его в FoundryVTT.")
 
 
+def load_or_create_settings(filepath="settings.json"):
+    """Загружает настройки. Если файла нет, создает стандартный."""
+    default_settings = {
+        "width": 30,
+        "height": 30,
+        "location_type": "forest",
+        "is_isometric": False,
+        "asset_path": "assets/"
+    }
+    
+    if not os.path.exists(filepath):
+        print(f"Файл {filepath} не найден. Создаю стандартный...")
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(default_settings, f, indent=4)
+        return default_settings
+        
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            settings = json.load(f)
+            # Дополняем отсутствующие ключи стандартными
+            for key, val in default_settings.items():
+                if key not in settings:
+                    settings[key] = val
+            return settings
+    except Exception as e:
+        print(f"Ошибка при чтении {filepath}: {e}. Используются настройки по умолчанию.")
+        return default_settings
+
+
 if __name__ == "__main__":
-    # Настройки генерации
-    # loc_type может быть: 'dungeon' (подземелье), 'cave' (пещера), 'forest' (лес), 'meadow' (луг)
-    LOCATION_TYPE = "dungeon" 
+    # Загружаем настройки из settings.json
+    settings = load_or_create_settings("settings.json")
     
-    # Путь к папке в Foundry, где лежат ваши тайлы
-    # ПРИМЕР: "worlds/my_world/images/isometric/"
-    FOUNDRY_ASSET_PATH = "images/procedural/"
+    LOC_TYPE = settings.get("location_type", "forest")
+    WIDTH = settings.get("width", 30)
+    HEIGHT = settings.get("height", 30)
+    IS_ISO = settings.get("is_isometric", False)
+    ASSET_PATH = settings.get("asset_path", "assets/")
     
-    # Создаем генератор
-    gen = ProceduralLevelGenerator(width=30, height=30, loc_type=LOCATION_TYPE)
+    # Убеждаемся, что путь к ассетам заканчивается на слэш
+    if not ASSET_PATH.endswith('/'):
+        ASSET_PATH += '/'
     
-    # Генерируем массив уровня
+    # 0. Создаем генератор и матрицу
+    gen = ProceduralLevelGenerator(width=WIDTH, height=HEIGHT, loc_type=LOC_TYPE)
     gen.generate()
+
+    # Папка для артефактов текущего запуска: out/<timestamp>/
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    output_dir = os.path.join("out", timestamp)
+    os.makedirs(output_dir, exist_ok=True)
     
-    # Экспортируем в JS для Foundry
-    gen.export_to_foundry_js(output_filename=f"foundry_{LOCATION_TYPE}_macro.js", asset_path=FOUNDRY_ASSET_PATH)
+    # 1. Экспорт ASCII-схемы
+    gen.export_ascii_map(filename=os.path.join(output_dir, f"generated_{LOC_TYPE}_map.txt"))
+    
+    # 2. Экспорт массива в JSON
+    json_filename = os.path.join(output_dir, f"generated_{LOC_TYPE}_tiles.json")
+    tiles_data = gen.generate_tiles_json(
+        filename=json_filename, 
+        asset_path=ASSET_PATH, 
+        is_isometric=IS_ISO
+    )
+    
+    # 3. Сборка PNG-картинки из реальных тайлов (через JSON)
+    gen.export_png_from_json(
+        json_filename=json_filename,
+        output_filename=os.path.join(output_dir, f"generated_{LOC_TYPE}_map.png")
+    )
+    
+    # 4. Экспорт макроса для Foundry
+    macro_name = os.path.join(output_dir, f"foundry_{LOC_TYPE}_{'iso' if IS_ISO else '2d'}_macro.js")
+    gen.export_to_foundry_js(
+        tiles_data=tiles_data,
+        output_filename=macro_name, 
+        is_isometric=IS_ISO
+    )
