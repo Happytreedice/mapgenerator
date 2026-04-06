@@ -3,5 +3,8 @@
     "height": 100,
     "location_type": "cave",
     "is_isometric": false,
-    "asset_path": "assets/"
+    "asset_path": "assets/",
+    "river_enabled": false,
+    "seed": null,
+    "asset_mapping_path": "assets_mapping.json"
 }

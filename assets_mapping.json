@@ -1,0 +1,106 @@
+{
+    "pillar": [
+        "Pillar 1.jpg",
+        "Pillar 2.jpg",
+        "Pillar Small 1.jpg",
+        "Pillar Small 2.jpg"
+    ],
+    "hall_end_n": [
+        "2x2 - Hallway End.jpg",
+        "3x3 - Hall End.jpg"
+    ],
+    "hall_end_e": [
+        "2x2 - Hallway End.jpg",
+        "3x3 - Hall End.jpg"
+    ],
+    "hall_end_s": [
+        "2x2 - Hallway End.jpg",
+        "3x3 - Hall End.jpg"
+    ],
+    "hall_end_w": [
+        "2x2 - Hallway End.jpg",
+        "3x3 - Hall End.jpg"
+    ],
+    "hallway_vertical": [
+        "2x2 - Hallway.jpg",
+        "3x3 - Hallway.jpg",
+        "1x1 - Wall.jpg"
+    ],
+    "hallway_horizontal": [
+        "2x2 - Hallway.jpg",
+        "3x3 - Hallway.jpg",
+        "1x1 - Wall.jpg"
+    ],
+    "corner_outer_ne": [
+        "1x1 - Corner 1.jpg",
+        "1x1 - Corner 2.jpg",
+        "2x2 - Corner Side.jpg",
+        "3x3 - Corner Side.jpg"
+    ],
+    "corner_outer_nw": [
+        "1x1 - Corner 1.jpg",
+        "1x1 - Corner 2.jpg",
+        "2x2 - Corner Side.jpg",
+        "3x3 - Corner Side.jpg"
+    ],
+    "corner_outer_se": [
+        "1x1 - Corner 1.jpg",
+        "1x1 - Corner 2.jpg",
+        "2x2 - Corner Side.jpg",
+        "3x3 - Corner Side.jpg"
+    ],
+    "corner_outer_sw": [
+        "1x1 - Corner 1.jpg",
+        "1x1 - Corner 2.jpg",
+        "2x2 - Corner Side.jpg",
+        "3x3 - Corner Side.jpg"
+    ],
+    "corner_inner_ne": [
+        "2x2 - Corners Cross Section.jpg",
+        "3x3 - Corners Cross Section.jpg",
+        "3x3 - Corner Inwards.jpg"
+    ],
+    "corner_inner_nw": [
+        "2x2 - Corners Cross Section.jpg",
+        "3x3 - Corners Cross Section.jpg",
+        "3x3 - Corner Inwards.jpg"
+    ],
+    "corner_inner_se": [
+        "2x2 - Corners Cross Section.jpg",
+        "3x3 - Corners Cross Section.jpg",
+        "3x3 - Corner Inwards.jpg"
+    ],
+    "corner_inner_sw": [
+        "2x2 - Corners Cross Section.jpg",
+        "3x3 - Corners Cross Section.jpg",
+        "3x3 - Corner Inwards.jpg"
+    ],
+    "t_n": [
+        "2x2 - Hallway T-Section.jpg",
+        "3x3 - Hallway T-Section.jpg",
+        "2x2 - Protruding Edge.jpg",
+        "3x3 - Protruding Edge.jpg"
+    ],
+    "t_e": [
+        "2x2 - Hallway T-Section.jpg",
+        "3x3 - Hallway T-Section.jpg",
+        "2x3 - Protruding Edge.jpg"
+    ],
+    "t_s": [
+        "2x2 - Hallway T-Section.jpg",
+        "3x3 - Hallway T-Section.jpg",
+        "2x2 - Protruding Edge.jpg"
+    ],
+    "t_w": [
+        "2x2 - Hallway T-Section.jpg",
+        "3x3 - Hallway T-Section.jpg",
+        "2x3 - Protruding Edge.jpg"
+    ],
+    "cross": [
+        "2x2 - Corners 2.jpg",
+        "2x2 - Corners 1.jpg",
+        "3x3 - Corners 1.jpg",
+        "3x3 - Corners 2.jpg",
+        "3x3 - Corners 3.jpg"
+    ]
+}
